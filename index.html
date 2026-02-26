@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orbital Command: Science Quiz</title>
+    <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-deep: #05070a;
+            --primary: #00f2ff;
+            --secondary: #ff9d00;
+            --danger: #ff2a2a;
+            --success: #00ff88;
+            --glass: rgba(12, 18, 28, 0.85);
+            --border: rgba(0, 242, 255, 0.3);
+            --font-ui: 'Exo 2', sans-serif;
+            --font-mono: 'Share Tech Mono', monospace;
+        }
+
+        * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+        body { margin: 0; padding: 0; background: var(--bg-deep); color: #fff; font-family: var(--font-ui); overflow: hidden; height: 100vh; width: 100vw; }
+
+        /* --- BACKGROUND --- */
+        #constellation-canvas { position: fixed; top: 0; left: 0; z-index: 0; }
+
+        /* --- LAYOUT GRID --- */
+        .app-container {
+            position: relative; z-index: 10;
+            display: grid;
+            grid-template-columns: 250px 1fr 250px;
+            grid-template-rows: 80px 1fr 60px;
+            height: 100vh;
+            width: 100vw;
+            padding: 20px;
+            gap: 20px;
+        }
+
+        /* --- HEADER --- */
+        header {
+            grid-column: 1 / -1;
+            display: flex; align-items: center; justify-content: space-between;
+            background: var(--glass); border-bottom: 2px solid var(--border);
+            padding: 0 2rem; border-radius: 0 0 15px 15px;
+            backdrop-filter: blur(10px);
+        }
+        .logo { font-family: var(--font-mono); font-size: 1.5rem; color: var(--primary); letter-spacing: 2px; }
+        .sound-toggle { cursor: pointer; color: var(--secondary); font-size: 1.5rem; }
+
+        /* --- SIDEBARS --- */
+        .sidebar {
+            background: var(--glass); border: 1px solid var(--border); border-radius: 15px;
+            padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;
+            backdrop-filter: blur(10px);
+        }
+        .panel-title { font-family: var(--font-mono); color: #888; font-size: 0.8rem; text-transform: uppercase; margin-bottom: 0.5rem; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; }
+
+        /* --- MAIN AREA --- */
+        main {
+            grid-column: 2 / 3;
+            position: relative;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        /* --- CARDS & SCREENS --- */
+        .screen {
+            position: absolute; width: 100%; height: 100%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+        .hidden { opacity: 0; pointer-events: none; transform: scale(0.95); z-index: -1; }
+
+        .card {
+            background: rgba(10, 15, 25, 0.95);
+            border: 1px solid var(--primary);
+            box-shadow: 0 0 30px rgba(0, 242, 255, 0.1);
+            padding: 3rem;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 800px;
+            width: 90%;
+            position: relative;
+        }
+        /* Tech Corners */
+        .card::before, .card::after {
+            content: ''; position: absolute; width: 20px; height: 20px;
+            border: 2px solid var(--secondary); transition: all 0.3s;
+        }
+        .card::before { top: -2px; left: -2px; border-right: none; border-bottom: none; border-radius: 10px 0 0 0; }
+        .card::after { bottom: -2px; right: -2px; border-left: none; border-top: none; border-radius: 0 0 10px 0; }
+
+        h1 { font-size: 3rem; margin: 0 0 1rem 0; background: linear-gradient(90deg, #fff, var(--primary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        h2 { font-size: 1.8rem; color: var(--secondary); margin-bottom: 2rem; font-family: var(--font-mono); }
+
+        /* --- BUTTONS --- */
+        .btn {
+            background: transparent; border: 1px solid var(--primary); color: var(--primary);
+            padding: 1rem 2rem; font-family: var(--font-mono); font-size: 1.2rem;
+            cursor: pointer; text-transform: uppercase; letter-spacing: 1px;
+            transition: 0.3s; margin: 10px; position: relative; overflow: hidden;
+            clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+        }
+        .btn:hover { background: var(--primary); color: #000; box-shadow: 0 0 20px var(--primary); }
+        .btn.secondary { border-color: var(--secondary); color: var(--secondary); }
+        .btn.secondary:hover { background: var(--secondary); color: #000; box-shadow: 0 0 20px var(--secondary); }
+        .btn:disabled { opacity: 0.3; cursor: not-allowed; filter: grayscale(1); }
+
+        /* --- QUIZ MODULE --- */
+        .question-text { font-size: 1.8rem; margin-bottom: 2rem; line-height: 1.4; min-height: 100px; display: flex; align-items: center; justify-content: center; }
+        
+        .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; width: 100%; }
+        
+        .option-btn {
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+            color: #ccc; padding: 1.5rem; text-align: left; font-size: 1.1rem;
+            cursor: pointer; transition: 0.2s; border-radius: 8px; position: relative;
+        }
+        .option-btn:hover { background: rgba(255,255,255,0.1); border-color: var(--primary); color: #fff; }
+        .option-btn.correct { background: rgba(0, 255, 136, 0.2); border-color: var(--success); color: var(--success); }
+        .option-btn.wrong { background: rgba(255, 42, 42, 0.2); border-color: var(--danger); color: var(--danger); }
+        .option-btn.dimmed { opacity: 0.1; pointer-events: none; }
+
+        /* --- LIFELINES --- */
+        .lifeline-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .life-btn { 
+            background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: #fff; 
+            padding: 10px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; 
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+        }
+        .life-btn:hover:not(:disabled) { background: var(--secondary); border-color: var(--secondary); color: #000; }
+        .life-btn:disabled { opacity: 0.3; cursor: default; }
+        .icon { font-size: 1.5rem; }
+
+        /* --- RADAR TIMER --- */
+        .radar-container { position: relative; width: 150px; height: 150px; margin: 0 auto; }
+        .radar-scan {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            border-radius: 50%; border: 2px solid rgba(255,255,255,0.1);
+            background: conic-gradient(from 0deg, transparent 0deg, rgba(0, 242, 255, 0.1) 360deg);
+        }
+        .radar-sweep {
+            position: absolute; top: 50%; left: 50%; width: 50%; height: 2px;
+            background: var(--primary); transform-origin: 0 0;
+            animation: sweep 3s linear infinite; box-shadow: 0 0 10px var(--primary);
+        }
+        .timer-display {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            font-family: var(--font-mono); font-size: 2.5rem; font-weight: bold; text-shadow: 0 0 10px var(--primary);
+        }
+
+        @keyframes sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        /* --- REVIEW TABLE --- */
+        .review-container { width: 100%; max-height: 300px; overflow-y: auto; margin-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); }
+        .review-item { display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.9rem; }
+        .review-item.fail .status { color: var(--danger); }
+        .review-item.pass .status { color: var(--success); }
+
+        /* --- RESPONSIVE --- */
+        @media (max-width: 900px) {
+            .app-container { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto; height: auto; overflow-y: auto; display: block; }
+            header { border-radius: 0; margin-bottom: 20px; }
+            .sidebar { width: 100%; margin-bottom: 10px; }
+            main { height: 60vh; }
+            .options-grid { grid-template-columns: 1fr; }
+            .card { padding: 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="constellation-canvas"></canvas>
+
+    <div class="app-container">
+        <!-- HEADER -->
+        <header>
+            <div class="logo">ORBITAL COMMAND <span style="font-size:0.5em; opacity:0.7;">v2.1</span></div>
+            <div id="connection-status" style="font-family:var(--font-mono); font-size:0.8rem; color:var(--success);">SYSTEM ONLINE</div>
+            <div class="sound-toggle" onclick="toggleSound()">🔊</div>
+        </header>
+
+        <!-- LEFT SIDEBAR: LIFELINES & STATS -->
+        <aside class="sidebar" id="left-panel" style="visibility: hidden; opacity: 0; transition: 0.5s;">
+            <div class="panel-title">Mission Stats</div>
+            <div style="display:flex; justify-content:space-between; font-family:var(--font-mono);">
+                <span>SCORE:</span> <span id="score-val" style="color:var(--primary)">0</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-family:var(--font-mono);">
+                <span>STREAK:</span> <span id="streak-val" style="color:var(--secondary)">0</span>
+            </div>
+
+            <div class="panel-title" style="margin-top:1rem;">Modules (Lifelines)</div>
+            <div class="lifeline-grid">
+                <button class="life-btn" id="btn-5050" onclick="game.use5050()">
+                    <span class="icon">⚡</span> 50/50
+                </button>
+                <button class="life-btn" id="btn-skip" onclick="game.useSkip()">
+                    <span class="icon">⏭</span> Skip
+                </button>
+                <button class="life-btn" id="btn-time" onclick="game.useTime()">
+                    <span class="icon">⏳</span> +10s
+                </button>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <main>
+            <!-- START SCREEN -->
+            <div id="start-screen" class="screen">
+                <div class="card fade-in">
+                    <h1>Science Protocol</h1>
+                    <p>Standard Simulation Initialized. <br>Time Limit: 30 Seconds.</p>
+                    <div style="margin: 2rem 0; display: flex; gap: 1rem; justify-content: center;">
+                        <button class="btn" onclick="game.start()">Initialize Simulation</button>
+                    </div>
+                    <p style="font-size: 0.8rem; color: #666; font-family: var(--font-mono);">DATABASE: 20 QUESTIONS</p>
+                </div>
+            </div>
+
+            <!-- QUIZ SCREEN -->
+            <div id="quiz-screen" class="screen hidden">
+                <div class="card" style="max-width: 900px;">
+                    <div style="text-align: right; font-family: var(--font-mono); color: var(--secondary); margin-bottom: 10px;">
+                        DATA PACKET <span id="q-current">1</span> / <span id="q-total">20</span>
+                    </div>
+                    
+                    <div class="question-text" id="question-text">Initiating...</div>
+                    
+                    <div class="options-grid" id="options-container">
+                        <!-- Options Injected Here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- END SCREEN -->
+            <div id="end-screen" class="screen hidden">
+                <div class="card fade-in">
+                    <h2 style="color: var(--primary);">SIMULATION COMPLETE</h2>
+                    <h1 id="final-score">0</h1>
+                    <p id="final-rank">RANK: UNASSIGNED</p>
+                    
+                    <div class="panel-title" style="width:100%; text-align:left;">Data Log (Review)</div>
+                    <div class="review-container" id="review-list">
+                        <!-- Review Items -->
+                    </div>
+
+                    <button class="btn" onclick="game.reset()">Reboot System</button>
+                </div>
+            </div>
+        </main>
+
+        <!-- RIGHT SIDEBAR: TIMER -->
+        <aside class="sidebar" id="right-panel" style="visibility: hidden; opacity: 0; transition: 0.5s;">
+            <div class="panel-title">Radar</div>
+            <div class="radar-container">
+                <div class="radar-scan"></div>
+                <div class="timer-display" id="timer-text">30</div>
+                <div class="radar-sweep" id="radar-hand"></div>
+            </div>
+            <div style="text-align: center; font-family: var(--font-mono); font-size: 0.8rem; color: #888; margin-top: 10px;">
+                THREAT LEVEL
+            </div>
+        </aside>
+
+        <!-- FOOTER -->
+        <footer style="grid-column: 1/-1; text-align: center; color: #555; font-family: var(--font-mono); font-size: 0.7rem;">
+            NATIONAL SCIENCE DAY // SECURE CONNECTION
+        </footer>
+    </div>
+
+    <script>
+        /* --- DATA --- */
+        const questions = [
+            { q: "Who is known as the “Missile Man of India”?", options: ["C. V. Raman", "Homi J. Bhabha", "A. P. J. Abdul Kalam", "Vikram Sarabhai"], correct: 2 },
+            { q: "What is the chemical symbol of Gold?", options: ["Go", "Au", "Gd", "Ag"], correct: 1 },
+            { q: "Which planet is known as the Red Planet?", options: ["Jupiter", "Mars", "Venus", "Mercury"], correct: 1 },
+            { q: "What is the speed of light?", options: ["300 km/s", "3,000 km/s", "300,000 km/s", "30,000 km/s"], correct: 2 },
+            { q: "Who discovered gravity?", options: ["Albert Einstein", "Isaac Newton", "Galileo Galilei", "Nikola Tesla"], correct: 1 },
+            { q: "Which gas do plants absorb from the atmosphere?", options: ["Oxygen", "Nitrogen", "Carbon Dioxide", "Hydrogen"], correct: 2 },
+            { q: "What is H2O commonly known as?", options: ["Salt", "Hydrogen Peroxide", "Water", "Acid"], correct: 2 },
+            { q: "Which organ pumps blood in the human body?", options: ["Brain", "Lungs", "Liver", "Heart"], correct: 3 },
+            { q: "Who invented the telephone?", options: ["Thomas Edison", "Alexander Graham Bell", "James Watt", "Michael Faraday"], correct: 1 },
+            { q: "What part of the cell contains genetic material?", options: ["Cytoplasm", "Nucleus", "Cell wall", "Ribosome"], correct: 1 },
+            { q: "What force keeps us on the ground?", options: ["Magnetism", "Friction", "Gravity", "Electricity"], correct: 2 },
+            { q: "Which planet is the largest in our solar system?", options: ["Saturn", "Earth", "Jupiter", "Neptune"], correct: 2 },
+            { q: "What is the boiling point of water at sea level?", options: ["90°C", "80°C", "100°C", "120°C"], correct: 2 },
+            { q: "Which scientist developed the Theory of Relativity?", options: ["Isaac Newton", "Albert Einstein", "Stephen Hawking", "Marie Curie"], correct: 1 },
+            { q: "What is the hardest natural substance on Earth?", options: ["Iron", "Gold", "Diamond", "Quartz"], correct: 2 },
+            { q: "Which blood cells help fight infection?", options: ["Red blood cells", "White blood cells", "Platelets", "Plasma"], correct: 1 },
+            { q: "What is the center of our solar system?", options: ["Earth", "Moon", "Sun", "Mars"], correct: 2 },
+            { q: "Who is known as the father of modern chemistry?", options: ["Dmitri Mendeleev", "Antoine Lavoisier", "John Dalton", "Robert Boyle"], correct: 1 },
+            { q: "Which vitamin is produced when sunlight hits the skin?", options: ["Vitamin A", "Vitamin B12", "Vitamin C", "Vitamin D"], correct: 3 },
+            { q: "What does DNA stand for?", options: ["Dynamic Network Acid", "Deoxyribonucleic Acid", "Digital Nucleic Acid", "Double Network Acid"], correct: 1 }
+        ];
+
+        /* --- AUDIO (SYNTH) --- */
+        const audioSys = {
+            ctx: null, enabled: true,
+            init: function() {
+                window.AudioContext = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioContext();
+            },
+            play: function(type) {
+                if(!this.enabled || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                const now = this.ctx.currentTime;
+                if (type === 'hover') {
+                    osc.type = 'sine'; osc.frequency.setValueAtTime(400, now);
+                    gain.gain.setValueAtTime(0.02, now); gain.gain.linearRampToValueAtTime(0, now + 0.1);
+                    osc.start(); osc.stop(now + 0.1);
+                } else if (type === 'click') {
+                    osc.type = 'square'; osc.frequency.setValueAtTime(200, now);
+                    gain.gain.setValueAtTime(0.05, now); gain.gain.linearRampToValueAtTime(0, now + 0.1);
+                    osc.start(); osc.stop(now + 0.1);
+                } else if (type === 'correct') {
+                    osc.type = 'triangle'; osc.frequency.setValueAtTime(523.25, now);
+                    osc.frequency.linearRampToValueAtTime(1046.5, now + 0.2);
+                    gain.gain.setValueAtTime(0.1, now); gain.gain.linearRampToValueAtTime(0, now + 0.4);
+                    osc.start(); osc.stop(now + 0.4);
+                } else if (type === 'wrong') {
+                    osc.type = 'sawtooth'; osc.frequency.setValueAtTime(150, now);
+                    osc.frequency.linearRampToValueAtTime(100, now + 0.3);
+                    gain.gain.setValueAtTime(0.1, now); gain.gain.linearRampToValueAtTime(0, now + 0.3);
+                    osc.start(); osc.stop(now + 0.3);
+                }
+            }
+        };
+
+        function toggleSound() {
+            audioSys.enabled = !audioSys.enabled;
+            document.querySelector('.sound-toggle').innerText = audioSys.enabled ? '🔊' : '🔇';
+        }
+
+        /* --- GAME LOGIC --- */
+        const game = {
+            index: 0,
+            score: 0,
+            streak: 0,
+            timer: 30,
+            maxTime: 30,
+            interval: null,
+            lifelines: { fifty: true, skip: true, time: true },
+            history: [], // For review
+
+            els: {
+                start: document.getElementById('start-screen'),
+                quiz: document.getElementById('quiz-screen'),
+                end: document.getElementById('end-screen'),
+                leftPanel: document.getElementById('left-panel'),
+                rightPanel: document.getElementById('right-panel'),
+                qText: document.getElementById('question-text'),
+                opts: document.getElementById('options-container'),
+                timer: document.getElementById('timer-text'),
+                score: document.getElementById('score-val'),
+                streak: document.getElementById('streak-val'),
+                review: document.getElementById('review-list'),
+                radarHand: document.getElementById('radar-hand')
+            },
+
+            start: function() {
+                audioSys.init();
+                audioSys.play('click');
+                
+                // Fixed Settings
+                this.maxTime = 30; 
+                this.lifelines = { fifty: true, skip: true, time: true };
+                this.history = [];
+                this.index = 0;
+                this.score = 0;
+                this.streak = 0;
+
+                // UI Transitions
+                this.els.start.classList.add('hidden');
+                this.els.quiz.classList.remove('hidden');
+                this.els.leftPanel.style.visibility = 'visible';
+                this.els.leftPanel.style.opacity = '1';
+                this.els.rightPanel.style.visibility = 'visible';
+                this.els.rightPanel.style.opacity = '1';
+
+                this.updateLifelineUI();
+                this.loadQ();
+            },
+
+            loadQ: function() {
+                const q = questions[this.index];
+                this.els.qText.innerText = q.q;
+                document.getElementById('q-current').innerText = this.index + 1;
+                document.getElementById('q-total').innerText = questions.length;
+
+                this.els.opts.innerHTML = '';
+                q.options.forEach((opt, i) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'option-btn';
+                    btn.innerHTML = `<span style="opacity:0.5; margin-right:10px;">[${String.fromCharCode(65+i)}]</span> ${opt}`;
+                    btn.onclick = () => this.selectOption(i);
+                    btn.onmouseenter = () => audioSys.play('hover');
+                    this.els.opts.appendChild(btn);
+                });
+
+                this.resetTimer();
+            },
+
+            selectOption: function(idx) {
+                if (this.interval === null) return; // Already answered
+                clearInterval(this.interval);
+                this.interval = null;
+
+                const correct = questions[this.index].correct;
+                const buttons = this.els.opts.children;
+                const isCorrect = (idx === correct);
+
+                // Visuals
+                buttons[correct].classList.add('correct');
+                if (!isCorrect) {
+                    buttons[idx].classList.add('wrong');
+                    audioSys.play('wrong');
+                    this.streak = 0;
+                } else {
+                    audioSys.play('correct');
+                    this.streak++;
+                    this.score += (100 + (this.streak * 20));
+                }
+
+                // Record History
+                this.history.push({
+                    q: questions[this.index].q,
+                    correct: isCorrect,
+                    correctAns: questions[this.index].options[correct]
+                });
+
+                this.updateStats();
+
+                // Auto advance
+                setTimeout(() => this.nextQuestion(), 1500);
+            },
+
+            resetTimer: function() {
+                clearInterval(this.interval);
+                this.timer = this.maxTime;
+                this.els.timer.innerText = this.timer;
+                this.els.timer.style.color = 'var(--primary)';
+                
+                // Fixed radar speed for standard difficulty
+                const speed = '3s'; 
+                this.els.radarHand.style.animationDuration = speed;
+
+                this.interval = setInterval(() => {
+                    this.timer--;
+                    this.els.timer.innerText = this.timer;
+                    if(this.timer <= 5) this.els.timer.style.color = 'var(--danger)';
+                    if(this.timer <= 0) {
+                        clearInterval(this.interval);
+                        this.interval = null;
+                        this.selectOption(-1); // Timeout
+                    }
+                }, 1000);
+            },
+
+            updateStats: function() {
+                this.els.score.innerText = this.score;
+                this.els.streak.innerText = this.streak;
+            },
+
+            /* --- LIFELINES --- */
+            use5050: function() {
+                if(!this.lifelines.fifty || this.interval === null) return;
+                this.lifelines.fifty = false;
+                this.updateLifelineUI();
+                
+                const correct = questions[this.index].correct;
+                const buttons = Array.from(this.els.opts.children);
+                const wrongIndices = buttons.map((_, i) => i).filter(i => i !== correct);
+                
+                // Remove 2 random wrong answers
+                wrongIndices.sort(() => Math.random() - 0.5).slice(0, 2).forEach(i => {
+                    buttons[i].classList.add('dimmed');
+                });
+                audioSys.play('click');
+            },
+
+            useSkip: function() {
+                if(!this.lifelines.skip || this.interval === null) return;
+                this.lifelines.skip = false;
+                this.updateLifelineUI();
+                
+                this.history.push({ q: questions[this.index].q, correct: false, correctAns: "Skipped" });
+                this.nextQuestion();
+                audioSys.play('click');
+            },
+
+            useTime: function() {
+                if(!this.lifelines.time || this.interval === null) return;
+                this.lifelines.time = false;
+                this.updateLifelineUI();
+                
+                this.timer += 10;
+                this.els.timer.innerText = this.timer;
+                this.els.timer.style.color = 'var(--success)';
+                audioSys.play('click');
+            },
+
+            updateLifelineUI: function() {
+                document.getElementById('btn-5050').disabled = !this.lifelines.fifty;
+                document.getElementById('btn-skip').disabled = !this.lifelines.skip;
+                document.getElementById('btn-time').disabled = !this.lifelines.time;
+            },
+
+            nextQuestion: function() {
+                if (this.index < questions.length - 1) {
+                    this.index++;
+                    this.loadQ();
+                } else {
+                    this.endGame();
+                }
+            },
+
+            endGame: function() {
+                this.els.quiz.classList.add('hidden');
+                this.els.end.classList.remove('hidden');
+                
+                document.getElementById('final-score').innerText = this.score;
+                
+                // Calculate Rank
+                let rank = "Cadet";
+                if(this.score > 1000) rank = "Lieutenant";
+                if(this.score > 2000) rank = "Captain";
+                if(this.score > 3500) rank = "Admiral";
+                document.getElementById('final-rank').innerText = `RANK: ${rank}`;
+
+                // Generate Review
+                this.els.review.innerHTML = '';
+                this.history.forEach((h, i) => {
+                    const item = document.createElement('div');
+                    item.className = `review-item ${h.correct ? 'pass' : 'fail'}`;
+                    item.innerHTML = `
+                        <span>${i+1}. ${h.q.substring(0, 30)}...</span>
+                        <span class="status">${h.correct ? 'PASS' : 'FAIL'}</span>
+                    `;
+                    this.els.review.appendChild(item);
+                });
+            },
+
+            reset: function() {
+                this.els.end.classList.add('hidden');
+                this.els.start.classList.remove('hidden');
+                this.els.leftPanel.style.visibility = 'hidden';
+                this.els.rightPanel.style.visibility = 'hidden';
+            }
+        };
+
+        /* --- CONSTELLATION BACKGROUND --- */
+        const Constellation = {
+            canvas: document.getElementById('constellation-canvas'),
+            ctx: null,
+            particles: [],
+            mouse: { x: null, y: null },
+            init: function() {
+                this.ctx = this.canvas.getContext('2d');
+                this.resize();
+                window.addEventListener('resize', () => this.resize());
+                
+                // Particles
+                const count = window.innerWidth < 768 ? 50 : 100;
+                for(let i=0; i<count; i++) this.particles.push(this.createParticle());
+                
+                // Mouse Interaction
+                window.addEventListener('mousemove', (e) => {
+                    this.mouse.x = e.x;
+                    this.mouse.y = e.y;
+                });
+                window.addEventListener('mouseleave', () => {
+                    this.mouse.x = null;
+                    this.mouse.y = null;
+                });
+
+                this.animate();
+            },
+            createParticle: function() {
+                return {
+                    x: Math.random() * this.canvas.width,
+                    y: Math.random() * this.canvas.height,
+                    vx: (Math.random() - 0.5) * 0.5,
+                    vy: (Math.random() - 0.5) * 0.5,
+                    size: Math.random() * 2
+                };
+            },
+            resize: function() {
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight;
+            },
+            animate: function() {
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                
+                // Update & Draw Particles
+                this.particles.forEach(p => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+
+                    // Bounce
+                    if(p.x < 0 || p.x > this.canvas.width) p.vx *= -1;
+                    if(p.y < 0 || p.y > this.canvas.height) p.vy *= -1;
+
+                    // Draw Dot
+                    this.ctx.fillStyle = 'rgba(0, 242, 255, 0.5)';
+                    this.ctx.beginPath();
+                    this.ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    this.ctx.fill();
+
+                    // Connect to Mouse
+                    if(this.mouse.x) {
+                        const dx = this.mouse.x - p.x;
+                        const dy = this.mouse.y - p.y;
+                        const dist = Math.sqrt(dx*dx + dy*dy);
+                        if(dist < 150) {
+                            this.ctx.strokeStyle = `rgba(0, 242, 255, ${1 - dist/150})`;
+                            this.ctx.lineWidth = 1;
+                            this.ctx.beginPath();
+                            this.ctx.moveTo(p.x, p.y);
+                            this.ctx.lineTo(this.mouse.x, this.mouse.y);
+                            this.ctx.stroke();
+                        }
+                    }
+                });
+                
+                // Connect Particles to each other
+                for(let i=0; i<this.particles.length; i++) {
+                    for(let j=i; j<this.particles.length; j++) {
+                        const dx = this.particles[i].x - this.particles[j].x;
+                        const dy = this.particles[i].y - this.particles[j].y;
+                        const dist = Math.sqrt(dx*dx + dy*dy);
+                        if(dist < 100) {
+                            this.ctx.strokeStyle = `rgba(0, 242, 255, ${0.2 * (1 - dist/100)})`;
+                            this.ctx.beginPath();
+                            this.ctx.moveTo(this.particles[i].x, this.particles[i].y);
+                            this.ctx.lineTo(this.particles[j].x, this.particles[j].y);
+                            this.ctx.stroke();
+                        }
+                    }
+                }
+
+                requestAnimationFrame(() => this.animate());
+            }
+        };
+
+        window.onload = () => Constellation.init();
+
+    </script>
+</body>
+</html>
